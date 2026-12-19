@@ -1,0 +1,63 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "toolcase-codescope-adapter"
+version = "0.1.0"
+description = "Optional, local, model-agnostic adapter that lets ToolCase and its AI agents use Sabine CodeScope."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "SmokerGreenOG — Sabine Codeworks" }]
+maintainers = [{ name = "SmokerGreenOG — Sabine Codeworks" }]
+keywords = ["toolcase", "sabine-codescope", "static-analysis", "ai-agents", "mcp", "code-intelligence"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Quality Assurance",
+]
+# The adapter itself has no runtime dependencies. ToolCase and Sabine
+# CodeScope are optional, separately installed projects that are detected at
+# runtime. Sabine CodeScope is not on PyPI (yet); install it separately, see
+# README.md. Once it is published, an optional extra can be added.
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-cov>=5"]
+
+[project.scripts]
+toolcase-codescope-adapter = "toolcase_codescope_adapter.cli:main"
+
+[project.entry-points."toolcase.tools"]
+codescope = "toolcase_codescope_adapter.toolcase_entry"
+
+[project.urls]
+Homepage = "https://github.com/SmokerGreenOG/toolcase-codescope-adapter"
+Repository = "https://github.com/SmokerGreenOG/toolcase-codescope-adapter"
+Issues = "https://github.com/SmokerGreenOG/toolcase-codescope-adapter/issues"
+Changelog = "https://github.com/SmokerGreenOG/toolcase-codescope-adapter/blob/master/CHANGELOG.md"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+
+[tool.coverage.run]
+source = ["toolcase_codescope_adapter"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
