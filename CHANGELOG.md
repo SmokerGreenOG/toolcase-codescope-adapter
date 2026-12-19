@@ -20,12 +20,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   CodeScope 2.3.0.post21, and wheel/sdist build with clean-venv smoke install.
 - Reproducible benchmark `benchmarks/bench.py` with documentation and a
   captured run (`benchmarks/RESULTS.md`).
+- Adapter CLI and engine per-write-operation permission:
+  `--allow-write-operation NAME` (repeatable, hyphen or underscore, accepted
+  before or after the operation) and
+  `engine.execute(..., allowed_write_operations=[...])` permit only the named
+  write operation(s) while `--allow-write` remains the all-write permission.
+  Read-only or unknown names fail with `INVALID_ARGUMENT`; tests cover a
+  permitted write, a denied different write, and rejected names.
 - Documentation for ToolCase's per-write-operation permission
   (`--allow-write-tool codescope_<write_operation>`), trusted plugin allowlist
   (`TOOLCASE_TRUSTED_PLUGINS`) and central MCP output limits for plugin JSON
-  envelopes. Adapter code is unchanged for these ToolCase-side features; MIT
-  license metadata and the `LICENSE` file remain in both repositories and in
-  the built sdist/wheel.
+  envelopes. Adapter MIT license metadata and the `LICENSE` file are present
+  in the repository and in the built sdist/wheel.
 
 ### Changed
 
@@ -34,8 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   license classifier; `LICENSE` is included in both the wheel
   (`dist-info/licenses/LICENSE`) and the sdist. All three projects remain MIT
   licensed.
-- Documentation updated with actual local test results (unit: 67 passed,
-  1 symlink-permission skip; full suite with CodeScope 2.3.0.post21: 75 passed,
+- Documentation updated with actual local test results (unit: 69 passed,
+  1 symlink-permission skip; full suite with CodeScope 2.3.0.post21: 77 passed,
   1 skipped) and the benchmark methodology. CI has not yet run on GitHub
   Actions because the repository has not been pushed.
 

@@ -195,7 +195,7 @@ object that may carry `issues` (detection diagnostics), `allowed_roots`,
 | `TARGET_NOT_DIRECTORY` | 2 | target is not a directory |
 | `UNSAFE_TARGET` | 2 | filesystem/drive root, the user home directory itself, or a write target that resolves outside the project (layout or symlink) |
 | `OUTSIDE_ALLOWED_ROOTS` | 2 | target is outside `TOOLCASE_CODESCOPE_ALLOWED_ROOTS` / `--allow-root`; `details` lists `target` and `allowed_roots` |
-| `WRITE_NOT_PERMITTED` | 2 | a write operation was requested without `--allow-write` / ToolCase write mode |
+| `WRITE_NOT_PERMITTED` | 2 | a write operation was requested without `--allow-write`, a matching `--allow-write-operation`, or ToolCase write mode |
 | `WRITE_FAILED` | 2 | CodeScope write raised, saved outside the project, file missing after save, or read-back verification failed |
 | `LOCK_TIMEOUT` | 2 | per-project write lock not acquired within 15 s; `details.lock_file` names the lock file |
 | `CODESCOPE_NOT_INSTALLED` | 2 | `sabine_codescope` is not importable; `details.issues` carries detection issues |
@@ -463,7 +463,7 @@ and `breakdown`; those sections are elided here for brevity.)
   "data": {},
   "error": {
     "code": "WRITE_NOT_PERMITTED",
-    "message": "operation 'baseline_save' modifies files in the project and requires explicit write permission (--allow-write on the CLI, or ToolCase write mode)",
+    "message": "operation 'baseline_save' modifies files in the project and requires explicit write permission (--allow-write or --allow-write-operation on the CLI, or ToolCase write mode)",
     "details": {}
   },
   "meta": {

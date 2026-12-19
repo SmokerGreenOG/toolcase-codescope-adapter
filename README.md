@@ -79,8 +79,8 @@ also works straight from a source checkout when `src/` is on `PYTHONPATH`.
 
 ## Quick start (CLI)
 
-Global flags (`--json`, `--allow-write`, `--allow-root PATH`) are accepted
-before or after the operation name. Multi-word operation names are written with
+Global flags (`--json`, `--allow-write`, `--allow-write-operation NAME`,
+`--allow-root PATH`) are accepted before or after the operation name. Multi-word operation names are written with
 hyphens on the CLI (`dead-code`, `baseline-save`, `suppress-add`,
 `suppress-remove`, `git-churn`); their underscore forms (`dead_code`, ...) are
 accepted as aliases and always produce the canonical underscore name in the
@@ -106,6 +106,9 @@ python -m toolcase_codescope_adapter report --target D:/Projects/demo --format m
 
 # 6. Write operations need explicit permission: save the baseline
 python -m toolcase_codescope_adapter --allow-write baseline-save --target D:/Projects/demo
+
+# 6b. Or grant just one write operation (repeatable, hyphen or underscore name)
+python -m toolcase_codescope_adapter --allow-write-operation baseline_save baseline-save --target D:/Projects/demo
 
 # 7. Regression check against the saved baseline
 python -m toolcase_codescope_adapter --json baseline --target D:/Projects/demo
@@ -155,8 +158,14 @@ exposed by ToolCase when ToolCase itself runs with `--allow-write` (or its
 `--allow-write-tool codescope_baseline_save` (repeatable; also
 `TOOLCASE_MCP_ALLOW_WRITE_TOOLS`); in those modes ToolCase appends
 `--allow-write` to the plugin runner command only for an enabled write call. At
-the adapter level a write operation without `--allow-write` fails with
-`WRITE_NOT_PERMITTED` regardless of who calls it.
+the adapter level a write operation requires `--allow-write` or a matching
+`--allow-write-operation NAME` (repeatable, for example
+`--allow-write-operation baseline_save`); otherwise it fails with
+`WRITE_NOT_PERMITTED` regardless of who calls it. Read-only or unknown names
+passed to `--allow-write-operation` are rejected as `INVALID_ARGUMENT`.
+`engine.execute(..., allowed_write_operations=[...])` exposes the same check
+programmatically. The ToolCase server's per-write permission is
+`--allow-write-tool TOOL` (see above).
 
 ### Tools exposed to ToolCase (15)
 
@@ -235,7 +244,8 @@ managed by CodeScope itself in CodeScope's own user cache directory.
   relative and contain no `..` segments.
 - Analysis operations are read-only. Write operations are limited to two
   CodeScope files at the project root — `.codescope-baseline.json` and
-  `.codescope-suppressions.yaml` — require `--allow-write`, run under a
+  `.codescope-suppressions.yaml` — require `--allow-write` or a matching
+  `--allow-write-operation NAME`, run under a
   per-project advisory lock in the per-user cache directory, refuse to write
   through a link that escapes the project, and verify the effect by reading the
   file back through CodeScope.
@@ -263,7 +273,7 @@ Full threat model, reporting instructions and known limitations:
 | `TARGET_NOT_DIRECTORY` | target exists but is not a directory |
 | `UNSAFE_TARGET` | filesystem/drive root, the user home directory itself, or a write that would leave the project directory |
 | `OUTSIDE_ALLOWED_ROOTS` | target is outside the configured allowed roots |
-| `WRITE_NOT_PERMITTED` | write operation without `--allow-write` |
+| `WRITE_NOT_PERMITTED` | write operation without `--allow-write` or matching `--allow-write-operation` |
 | `WRITE_FAILED` | CodeScope write failed, or read-back verification failed, or the file was written outside the project |
 | `LOCK_TIMEOUT` | per-project write lock not acquired within 15 seconds |
 | `CODESCOPE_NOT_INSTALLED` | `sabine_codescope` is not importable in this Python environment |
