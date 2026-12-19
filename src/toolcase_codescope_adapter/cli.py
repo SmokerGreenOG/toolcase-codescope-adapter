@@ -99,6 +99,16 @@ def _add_global_options(parser: argparse.ArgumentParser, *, subcommand: bool) ->
         help="Permit operations that write into the project (baseline save, suppression add/remove).",
     )
     parser.add_argument(
+        "--allow-write-operation",
+        action="append",
+        default=default,
+        metavar="NAME",
+        help=(
+            "Permit one named write operation (repeatable, for example baseline_save). "
+            "--allow-write still permits every write operation."
+        ),
+    )
+    parser.add_argument(
         "--allow-root",
         action="append",
         default=default,
@@ -221,11 +231,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         if value is not None:
             params[param["name"]] = value
     allowed_roots = namespace.allow_root if namespace.allow_root else None
+    allowed_write_operations = namespace.allow_write_operation or None
     try:
         envelope, exit_code = engine.execute(
             operation_name,
             params,
             allow_write=bool(namespace.allow_write),
+            allowed_write_operations=allowed_write_operations,
             allowed_roots=allowed_roots,
         )
     except KeyboardInterrupt:  # pragma: no cover - interactive interrupt

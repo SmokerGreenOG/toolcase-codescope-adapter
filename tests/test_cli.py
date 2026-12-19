@@ -72,6 +72,49 @@ def test_write_operation_requires_allow_write(run_cli, sample_project):
     assert not (sample_project / ".codescope-baseline.json").exists()
 
 
+def test_allow_write_operation_permits_only_named_operation(run_cli, sample_project):
+    denied = run_cli(
+        "--json",
+        "baseline-save",
+        "--target",
+        str(sample_project),
+        "--allow-write-operation",
+        "suppress_add",
+    )
+    assert denied.returncode == 2
+    denied_env = _envelope(denied)
+    assert denied_env["error"]["code"] == "WRITE_NOT_PERMITTED"
+    assert "--allow-write-operation" in denied_env["error"]["message"]
+    assert not (sample_project / ".codescope-baseline.json").exists()
+
+    allowed = run_cli(
+        "--allow-write-operation",
+        "baseline-save",
+        "--json",
+        "baseline-save",
+        "--target",
+        str(sample_project),
+    )
+    assert allowed.returncode in (0, 2)
+    allowed_env = _envelope(allowed)
+    assert allowed_env["operation"] == "baseline_save"
+    if allowed.returncode == 0:
+        assert (sample_project / ".codescope-baseline.json").exists()
+    else:
+        assert allowed_env["error"]["code"] in (
+            "CODESCOPE_NOT_INSTALLED",
+            "CODESCOPE_INCOMPATIBLE",
+        )
+
+
+def test_allow_write_operation_rejects_read_only_and_unknown(run_cli):
+    for value in ("analyze", "definitely-not-an-operation"):
+        proc = run_cli("--json", "status", "--allow-write-operation", value)
+        assert proc.returncode == 2
+        env = _envelope(proc)
+        assert env["error"]["code"] == "INVALID_ARGUMENT"
+
+
 def test_hyphen_and_underscore_operation_aliases_match(run_cli):
     hyphen = run_cli("--json", "dead-code", "--target", "definitely-missing-dir")
     underscore = run_cli("--json", "dead_code", "--target", "definitely-missing-dir")

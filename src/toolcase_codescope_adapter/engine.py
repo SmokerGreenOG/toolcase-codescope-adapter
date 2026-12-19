@@ -946,6 +946,7 @@ def execute(
     params: dict[str, Any] | None = None,
     *,
     allow_write: bool = False,
+    allowed_write_operations: Iterable[str] | None = None,
     allowed_roots: Iterable[str] | None = None,
 ) -> tuple[dict[str, Any], int]:
     """Run one adapter operation and return ``(envelope, exit_code)``.
@@ -968,10 +969,28 @@ def execute(
             raise InvalidArgument("operation name must be a non-empty string")
         operation = get_operation(operation_name.strip())
         args = validate_params(operation, raw_params)
-        if not operation.read_only and not allow_write:
+        allowed_write_names: set[str] = set()
+        if allowed_write_operations is not None:
+            raw_names = (
+                [allowed_write_operations]
+                if isinstance(allowed_write_operations, str)
+                else list(allowed_write_operations)
+            )
+            for raw_name in raw_names:
+                if not isinstance(raw_name, str) or not raw_name.strip():
+                    raise InvalidArgument("allowed write operation names must be non-empty strings")
+                granted = get_operation(raw_name.strip().replace("-", "_"))
+                if granted.read_only:
+                    raise InvalidArgument(
+                        f"operation '{granted.name}' is read-only; "
+                        "--allow-write-operation only accepts write operations"
+                    )
+                allowed_write_names.add(granted.name)
+        if not operation.read_only and not (allow_write or operation.name in allowed_write_names):
             raise WriteNotPermitted(
                 f"operation '{operation.name}' modifies files in the project and requires explicit "
-                "write permission (--allow-write on the CLI, or ToolCase write mode)"
+                "write permission (--allow-write or --allow-write-operation on the CLI, or "
+                "ToolCase write mode)"
             )
         detection = detect_module.detect()
         if operation.name != "status" and detection.codescope.importable and detection.compatible:

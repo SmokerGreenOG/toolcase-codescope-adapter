@@ -14,7 +14,7 @@ through:
 - a CLI (`toolcase-codescope-adapter` / `python -m toolcase_codescope_adapter`);
 - a ToolCase tool-provider entry point (`toolcase.tools` → `codescope`) that
   exposes 15 `codescope_*` tools (12 read-only, 3 write operations behind the
-  existing write-permission boundary);
+  write-permission boundary: global write mode or one named write operation);
 - a documented JSON envelope (`toolcase.codescope.result/v1`);
 - an additive, optional plugin-discovery layer inside ToolCase.
 
@@ -48,7 +48,9 @@ Additive, backwards-compatible changes on `master` (base commit `27cfcb4`):
   exception as JSON-RPC `-32603`. Per-write-operation permission is available
   through `--allow-write-tool TOOL` / `TOOLCASE_MCP_ALLOW_WRITE_TOOLS` (or
   `allow_write_tools=[...]` programmatically); read-only or unknown names are
-  rejected.
+  rejected. The adapter CLI/engine also has `--allow-write-operation NAME` /
+  `engine.execute(..., allowed_write_operations=[...])` for the 3 write
+  operations; `--allow-write` remains the all-write flag.
 - **`toolcase_core/output.py`** — new public `limit_result(envelope, *,
   max_items, max_chars)` applying the shared envelope limits to plugin JSON
   without changing envelopes that already fit.
@@ -80,10 +82,10 @@ to `tests/test_plugins.py` and `tests/test_mcp.py`.
   the wheel and sdist. CI: `.github/workflows/ci.yml` (unit matrix
   Linux/Windows Python 3.11–3.13, pinned CodeScope 2.3.0.post21 integration
   job, wheel/sdist build plus clean venv smoke install). **Not yet executed on
-  GitHub Actions.** Follow-up documentation updates describe ToolCase's
+  GitHub Actions.** Follow-up documentation and runtime changes add ToolCase's
   trusted-plugin allowlist, per-write-operation permission and central plugin
-  output limits; adapter runtime behaviour is unchanged by those ToolCase-side
-  controls.
+  output limits, plus adapter CLI/engine `--allow-write-operation` /
+  `allowed_write_operations` for standalone use.
 
 ## 4. Security findings
 
@@ -144,15 +146,15 @@ plus follow-up documentation/metadata changes.
 
 | Check | Command (abridged) | Result |
 | --- | --- | --- |
-| Adapter unit tests, no CodeScope | `.venv/Scripts/python.exe -m pytest -q --basetemp=... tests --ignore=tests/test_integration_codescope.py` (with `PYTHONPATH=src`) | 67 passed, 1 skipped (symlink) |
-| Adapter full suite, CodeScope importable | CodeScope venv `python -m pytest -q tests` with `PYTHONPATH=src;D:/Projects/sabine-codescope` | 75 passed, 1 skipped (symlink) |
-| Adapter unit/full suite after follow-up docs/metadata changes | CodeScope venv `python -m pytest -q tests` with `PYTHONPATH=src;D:/Projects/sabine-codescope` | 75 passed, 1 skipped (symlink) |
+| Adapter unit tests, no CodeScope | `.venv/Scripts/python.exe -m pytest -q --basetemp=... tests --ignore=tests/test_integration_codescope.py` (with `PYTHONPATH=src`) | 69 passed, 1 skipped (symlink) |
+| Adapter full suite, CodeScope importable | CodeScope venv `python -m pytest -q tests` with `PYTHONPATH=src;D:/Projects/sabine-codescope` | 77 passed, 1 skipped (symlink) |
+| Adapter unit/full suite after per-write-operation follow-up | both commands above | unit 69 passed, 1 skipped; full 77 passed, 1 skipped; new tests cover permitted write, denied different write, rejected read-only/unknown names |
 | ToolCase plugin tests, Python 3.11 | `pytest -q tests/test_plugins.py` | 43 passed |
 | ToolCase full suite, Python 3.11 adapter venv | `.venv/Scripts/python.exe -m pytest -q --basetemp=...` | 281 passed |
 | ToolCase full suite, Python 3.14 | `/c/Python314/python.exe -m pytest -q` | collection error: `No module named 'defusedxml'` in pre-existing `tests/test_apk_reverse_suite.py` (environment dependency missing, not introduced by this work) |
 | Wheel build + clean venv install | `uv build --out-dir .../adapter_dist2`; `uv venv`; `uv pip install ...whl`; `uv pip check`; CLI/manual checks | built `toolcase_codescope_adapter-0.1.0-py3-none-any.whl` and `.tar.gz`; clean venv installs, `pip check` OK; `ToolCase`-entry count 15, `PLUGIN_API_VERSION` 1; no runtime `Requires-Dist`; `status` exit 0 with `CODESCOPE_NOT_INSTALLED`/`TOOLCASE_NOT_INSTALLED` issues; installed `analyze` exits 2 with structured `CODESCOPE_NOT_INSTALLED` |
 | sdist install | `uv venv`; `uv pip install toolcase_codescope_adapter-0.1.0.tar.gz` | installed, CLI `--version` OK; sdist includes docs, benchmarks, tests, CHANGELOG, CONTRIBUTING, SECURITY via `MANIFEST.in` |
-| Wheel/sdist build after follow-up | `uv build --out-dir .../adapter_dist4`; clean Python 3.11 venv installs of wheel and sdist | exit 0 with no license deprecation warnings; `METADATA` contains `License-Expression: MIT` and `License-File: LICENSE`; LICENSE present in wheel (`dist-info/licenses/LICENSE`) and sdist; both installed CLIs print `toolcase-codescope-adapter 0.1.0`; `uv pip check` on wheel environment OK |
+| Wheel/sdist build after follow-up | `uv build --out-dir .../adapter_dist_final2`; clean Python 3.11 venv installs of wheel (`clean_venv_final3`) and sdist (`clean_venv_sdist_final3`) | exit 0; `METADATA` contains `License-Expression: MIT` and `License-File: LICENSE`; LICENSE present in wheel (`dist-info/licenses/LICENSE`) and sdist; both installed CLIs print `toolcase-codescope-adapter 0.1.0`; `uv pip check` on wheel environment OK; installed CLI with `--allow-write-operation suppress_add` on `baseline-save` exits 2 with `WRITE_NOT_PERMITTED`; `--allow-write-operation analyze` on `status` exits 2 with `INVALID_ARGUMENT` and a read-only explanation |
 | Adapter plugin probe with ToolCase | fake dist-info `probe_cs/ep` + `PYTHONPATH=toolcase;adapter/src` | 12 read-only / 3 write specs; `allow_write_tools=["codescope_baseline_save"]` exposes 55 tools total (42 built-in read-only + 12 plugin read-only + 1 named write), appends `--allow-write` only to that write spec; `TOOLCASE_TRUSTED_PLUGINS=someone_else` yields 0 plugins, 0 entries and `PLUGIN_NOT_TRUSTED` for `codescope` |
 | Workflow YAML parse | PyYAML `safe_load(.github/workflows/ci.yml)` | parsed |
 | Benchmark run | CodeScope venv `python benchmarks/bench.py --runs 3 --files 12 --workdir ...` | exit 0; report captured in `benchmarks/RESULTS.md` |
