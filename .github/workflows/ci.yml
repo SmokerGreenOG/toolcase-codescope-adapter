@@ -45,7 +45,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: SmokerGreenOG/ToolCase
-          ref: 05066af5966677df695228f753beec0b964819b9
+          ref: 00e8877dddf08c7b0d1cf9a44938b3975efaae52
           path: _toolcase
       - uses: actions/setup-python@v6
         with:

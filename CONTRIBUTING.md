@@ -70,8 +70,10 @@ Reproducible benchmarks live in `benchmarks/`; run
 `python benchmarks/bench.py --runs 3 --files 12` with CodeScope importable and
 see `benchmarks/README.md` for methodology. The CI workflow is
 `.github/workflows/ci.yml` (unit matrix, pinned integration job, wheel build
-and clean-venv smoke install). Local results on Windows at 0.1.0: unit 67
-passed, 1 skipped (symlink permission); full suite 75 passed, 1 skipped.
+and clean-venv smoke install); it passed on GitHub Actions on 2026-12-19 (run
+`50498253970`). Local results on Windows at 0.1.0: unit 69 passed, 1 skipped
+(symlink permission); full suite with CodeScope and ToolCase installed: 80
+passed, 1 skipped.
 
 ## Code style and invariants
 

@@ -72,6 +72,16 @@ python -m pip install -e .
 python -m pip install -e ".[dev]"
 ```
 
+Or install without cloning, from the published GitHub release:
+
+```bash
+# wheel attached to the v0.1.0 GitHub release
+python -m pip install https://github.com/SmokerGreenOG/toolcase-codescope-adapter/releases/download/v0.1.0/toolcase_codescope_adapter-0.1.0-py3-none-any.whl
+
+# or directly from the tagged source
+python -m pip install "git+https://github.com/SmokerGreenOG/toolcase-codescope-adapter.git@v0.1.0"
+```
+
 `uv pip install .` and `uv pip install -e .` work the same way. After
 installation the console script `toolcase-codescope-adapter` is available;
 `python -m toolcase_codescope_adapter` is the equivalent module entry point and
@@ -351,20 +361,21 @@ integration tests (skipped automatically when `sabine_codescope` is not
 importable).
 
 ```bash
-# unit tests only (no CodeScope needed)
-python -m pytest tests --ignore=tests/test_integration_codescope.py
+# unit tests only (no CodeScope or ToolCase needed)
+python -m pytest tests --ignore=tests/test_integration_codescope.py --ignore=tests/test_integration_toolcase.py
 
-# full suite with CodeScope available in the interpreter / PYTHONPATH
+# full suite with CodeScope and ToolCase available and the adapter installed
 python -m pytest
 ```
 
-Local verification at `0.1.0`: unit suite 67 passed, 1 skipped (symlink test
+Local verification at `0.1.0`: unit suite 69 passed, 1 skipped (symlink test
 requires symlink permission unavailable to the local user); full suite with
-CodeScope 2.3.0.post21: 75 passed, 1 skipped. The GitHub Actions workflow in
-`.github/workflows/ci.yml` runs unit tests on Linux/Windows across Python
-3.11-3.13, integration tests against pinned CodeScope, and a wheel build plus
-clean-venv install smoke test; it has not run on GitHub Actions yet because the
-repository has not been pushed.
+CodeScope 2.3.0.post21 and ToolCase 5.7.0 installed: 80 passed, 1 skipped
+(including the real ToolCase plugin/MCP integration test). The GitHub Actions
+workflow in `.github/workflows/ci.yml` passed on 2026-12-19 (run
+`50498253970`): unit tests on Linux/Windows across Python 3.11-3.13, integration
+tests against pinned CodeScope 2.3.0.post21 and ToolCase, and a wheel/sdist
+build, twine check and clean-venv install smoke test.
 
 Reproducible benchmarks (synthetic fixture, median timing, payload size and
 token reduction) are described in [benchmarks/README.md](benchmarks/README.md);
@@ -385,12 +396,12 @@ the committed capture is in [benchmarks/RESULTS.md](benchmarks/RESULTS.md).
   those free-text fields: security messages are generic, and `raw` at
   `detail=full` contains only whitelisted structural fields.
 - `tokens_estimate` is a character-based heuristic, not a tokenizer.
-- The test suite covers unit, CLI, ToolCase contract, security/no-leak and
-  CodeScope integration tests; local results are recorded in README.md. CI and
-  packaging workflows are prepared but have not run on GitHub Actions yet
-  (repository not published). The package remains alpha.
-- Full list of security-relevant caveats (TOCTOU on the local filesystem,
-  advisory locking, plugin trust): [SECURITY.md](SECURITY.md).
+- The test suite covers unit, CLI, ToolCase contract, security/no-leak,
+  CodeScope integration and real ToolCase plugin/MCP integration tests; local
+  results are recorded in README.md. CI and packaging workflows passed on GitHub
+  Actions (run `50498253970`); the package remains alpha and is not published on
+  PyPI. A full list of security-relevant caveats (TOCTOU on the local
+  filesystem, advisory locking, plugin trust): [SECURITY.md](SECURITY.md).
 
 ## License
 
