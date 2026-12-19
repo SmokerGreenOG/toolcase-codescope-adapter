@@ -35,16 +35,30 @@ Additive, backwards-compatible changes on `master` (base commit `27cfcb4`):
   only when `path is None` (preserving file-based behaviour).
 - **`toolcase_core/mcp_specs.py`** — converts plugin entries to ToolCase
   `ToolSpec`s with parameter validation; script ids `plugin:<plugin>:<tool>`.
+- **`toolcase_core/plugins.py`** — optional trusted-plugin allowlist
+  (`TOOLCASE_TRUSTED_PLUGINS` or `trusted_plugins=[...]`): untrusted entry
+  points are skipped with `PLUGIN_NOT_TRUSTED` before `entry_point.load()`, so
+  their code is not imported; unset/empty keeps the load-all default.
 - **`toolcase_core/mcp_server.py`** — forwards `--allow-write` to plugin scripts
-  only when the server runs in write mode; `call_tool` now wraps
-  `build_command()` in `try/except` and returns a `toolcase.result/v1` error
-  envelope (`status="error"`, `exit_code=1`, stderr with exception type/message)
-  instead of leaking an uncaught exception as JSON-RPC `-32603`.
-- **New `tests/test_plugins.py`** (35 tests), **new `docs/PLUGINS.md`**,
-  **`CHANGELOG.md`** `## [Unreleased]` entries.
+  only when the server is in write mode or the plugin write spec was enabled
+  via `--allow-write-tool`; valid plugin `toolcase.result/v1` envelopes are
+  passed through `toolcase_core.output.limit_result` so `--max-items` /
+  `--max-chars` apply; `call_tool` wraps `build_command()` in `try/except` and
+  returns a `toolcase.result/v1` error envelope instead of leaking an uncaught
+  exception as JSON-RPC `-32603`. Per-write-operation permission is available
+  through `--allow-write-tool TOOL` / `TOOLCASE_MCP_ALLOW_WRITE_TOOLS` (or
+  `allow_write_tools=[...]` programmatically); read-only or unknown names are
+  rejected.
+- **`toolcase_core/output.py`** — new public `limit_result(envelope, *,
+  max_items, max_chars)` applying the shared envelope limits to plugin JSON
+  without changing envelopes that already fit.
+- **New `tests/test_plugins.py`** (43 tests), **`tests/test_mcp.py`** extended,
+  **new `docs/PLUGINS.md`**, **`docs/MCP.md`**, **`CHANGELOG.md`**
+  `## [Unreleased]` entries.
 
 No existing ToolCase tool, API, config key or data format was removed or
-changed in behaviour. Existing tests were not modified.
+changed in behaviour. Existing tests were not weakened; new tests were added
+to `tests/test_plugins.py` and `tests/test_mcp.py`.
 
 ## 3. Adapter (`D:\Projects\toolcase-codescope-adapter`)
 
@@ -61,9 +75,15 @@ changed in behaviour. Existing tests were not modified.
 - Docs: `README.md`, `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md`,
   `docs/RESULT_SCHEMA.md`, `docs/ARCHITECTURE.md`, `LICENSE` (MIT,
   Copyright 2026 SmokerGreenOG — Sabine Codeworks), `benchmarks/`.
-- CI: `.github/workflows/ci.yml` (unit matrix Linux/Windows Python 3.11–3.13,
-  pinned CodeScope 2.3.0.post21 integration job, wheel/sdist build plus clean
-  venv smoke install). **Not yet executed on GitHub Actions.**
+- Packaging: PEP 639 MIT metadata (`license = "MIT"`,
+  `license-files = ["LICENSE"]`, `setuptools>=77`); `LICENSE` is included in
+  the wheel and sdist. CI: `.github/workflows/ci.yml` (unit matrix
+  Linux/Windows Python 3.11–3.13, pinned CodeScope 2.3.0.post21 integration
+  job, wheel/sdist build plus clean venv smoke install). **Not yet executed on
+  GitHub Actions.** Follow-up documentation updates describe ToolCase's
+  trusted-plugin allowlist, per-write-operation permission and central plugin
+  output limits; adapter runtime behaviour is unchanged by those ToolCase-side
+  controls.
 
 ## 4. Security findings
 
@@ -118,18 +138,22 @@ changed in behaviour. Existing tests were not modified.
 
 Environment: Windows 11, Git Bash; adapter venv Python 3.11.15; CodeScope
 checkout `D:\Projects\sabine-codescope` at `356adda` (`2.3.0.post21`); ToolCase
-checkout `C:\Users\witma\toolcase` at `27cfcb4` + local uncommitted changes
-before the local commit recorded below.
+checkout `C:\Users\witma\toolcase` at `27cfcb4` with local commit `4bd5da1`
+plus the follow-up changes validated here. Adapter base local commit `a77b5d0`
+plus follow-up documentation/metadata changes.
 
 | Check | Command (abridged) | Result |
 | --- | --- | --- |
 | Adapter unit tests, no CodeScope | `.venv/Scripts/python.exe -m pytest -q --basetemp=... tests --ignore=tests/test_integration_codescope.py` (with `PYTHONPATH=src`) | 67 passed, 1 skipped (symlink) |
 | Adapter full suite, CodeScope importable | CodeScope venv `python -m pytest -q tests` with `PYTHONPATH=src;D:/Projects/sabine-codescope` | 75 passed, 1 skipped (symlink) |
-| ToolCase plugin tests, Python 3.14 | `/c/Python314/python.exe -m pytest -q tests/test_plugins.py` | 35 passed |
-| ToolCase full suite, Python 3.11 adapter venv | `.venv/Scripts/python.exe -m pytest -q --basetemp=...` | 272 passed |
+| Adapter unit/full suite after follow-up docs/metadata changes | CodeScope venv `python -m pytest -q tests` with `PYTHONPATH=src;D:/Projects/sabine-codescope` | 75 passed, 1 skipped (symlink) |
+| ToolCase plugin tests, Python 3.11 | `pytest -q tests/test_plugins.py` | 43 passed |
+| ToolCase full suite, Python 3.11 adapter venv | `.venv/Scripts/python.exe -m pytest -q --basetemp=...` | 281 passed |
 | ToolCase full suite, Python 3.14 | `/c/Python314/python.exe -m pytest -q` | collection error: `No module named 'defusedxml'` in pre-existing `tests/test_apk_reverse_suite.py` (environment dependency missing, not introduced by this work) |
 | Wheel build + clean venv install | `uv build --out-dir .../adapter_dist2`; `uv venv`; `uv pip install ...whl`; `uv pip check`; CLI/manual checks | built `toolcase_codescope_adapter-0.1.0-py3-none-any.whl` and `.tar.gz`; clean venv installs, `pip check` OK; `ToolCase`-entry count 15, `PLUGIN_API_VERSION` 1; no runtime `Requires-Dist`; `status` exit 0 with `CODESCOPE_NOT_INSTALLED`/`TOOLCASE_NOT_INSTALLED` issues; installed `analyze` exits 2 with structured `CODESCOPE_NOT_INSTALLED` |
 | sdist install | `uv venv`; `uv pip install toolcase_codescope_adapter-0.1.0.tar.gz` | installed, CLI `--version` OK; sdist includes docs, benchmarks, tests, CHANGELOG, CONTRIBUTING, SECURITY via `MANIFEST.in` |
+| Wheel/sdist build after follow-up | `uv build --out-dir .../adapter_dist4`; clean Python 3.11 venv installs of wheel and sdist | exit 0 with no license deprecation warnings; `METADATA` contains `License-Expression: MIT` and `License-File: LICENSE`; LICENSE present in wheel (`dist-info/licenses/LICENSE`) and sdist; both installed CLIs print `toolcase-codescope-adapter 0.1.0`; `uv pip check` on wheel environment OK |
+| Adapter plugin probe with ToolCase | fake dist-info `probe_cs/ep` + `PYTHONPATH=toolcase;adapter/src` | 12 read-only / 3 write specs; `allow_write_tools=["codescope_baseline_save"]` exposes 55 tools total (42 built-in read-only + 12 plugin read-only + 1 named write), appends `--allow-write` only to that write spec; `TOOLCASE_TRUSTED_PLUGINS=someone_else` yields 0 plugins, 0 entries and `PLUGIN_NOT_TRUSTED` for `codescope` |
 | Workflow YAML parse | PyYAML `safe_load(.github/workflows/ci.yml)` | parsed |
 | Benchmark run | CodeScope venv `python benchmarks/bench.py --runs 3 --files 12 --workdir ...` | exit 0; report captured in `benchmarks/RESULTS.md` |
 
@@ -158,13 +182,17 @@ about 2.6 ms median overhead.
 published, GitHub Actions has never run, no external review or PyPI/twine check
 was performed, the symlink test is skipped on this machine, CodeScope's own
 redaction leak remains unfixed outside the adapter containment, and the package
-is explicitly alpha. Local functional, unit, integration, security-containment
-and packaging checks passed as listed above.
+is explicitly alpha. The four follow-up productisation points (trusted-plugin
+allowlist, central plugin JSON limits, per-write-operation permission, adapter
+changelog correction) and the explicit PEP 639 MIT license metadata were
+implemented and validated locally, but do not remove those release blockers.
+Local functional, unit, integration, security-containment and packaging checks
+passed as listed above.
 
 ## 8. Pending actions requiring explicit permission
 
-1. Create/push Git branches and commits to GitHub for
-   `SmokerGreenOG/ToolCase` (branch currently local `master`) and a new
+1. Push the local commits/branches to GitHub for `SmokerGreenOG/ToolCase`
+   (branch currently local `master`) and a new
    `SmokerGreenOG/toolcase-codescope-adapter` repository.
 2. Run GitHub Actions after pushing and review results (including twine check
    and Windows/Linux unit matrix).
