@@ -1,0 +1,172 @@
+# Technical report — ToolCase / Sabine CodeScope adapter (0.1.0)
+
+Date: 2026-12-19. Status: **local implementation complete, NOT RELEASE-READY**
+(nothing committed to GitHub, pushed, merged, published or installed into the
+user's normal environments).
+
+## 1. Result
+
+A standalone, optional, local-only MIT Python package
+`toolcase-codescope-adapter` (0.1.0, Python >= 3.11, zero runtime
+dependencies) now connects ToolCase 5.6.0 and Sabine CodeScope 2.3.0.post21
+through:
+
+- a CLI (`toolcase-codescope-adapter` / `python -m toolcase_codescope_adapter`);
+- a ToolCase tool-provider entry point (`toolcase.tools` → `codescope`) that
+  exposes 15 `codescope_*` tools (12 read-only, 3 write operations behind the
+  existing write-permission boundary);
+- a documented JSON envelope (`toolcase.codescope.result/v1`);
+- an additive, optional plugin-discovery layer inside ToolCase.
+
+The projects remain separate and independently installable. Neither project
+requires the other: ToolCase works unchanged without CodeScope or the adapter;
+the adapter's `status` works without CodeScope, and analysis operations return
+structured `CODESCOPE_NOT_INSTALLED` errors instead of crashing.
+
+## 2. Changes in ToolCase (`C:\Users\witma\toolcase`)
+
+Additive, backwards-compatible changes on `master` (base commit `27cfcb4`):
+
+- **New `toolcase_core/plugins.py`** — discovers `toolcase.tools` entry points
+  (`PLUGIN_API_VERSION = 1`), validates plugin metadata with `tool_entries()`
+  and `build_command(tool_name, arguments)`, records broken plugins as issues
+  without raising, never shadows built-in names, never installs plugins.
+- **`toolcase_core/registry.py`** — `tool_entries(path)` appends plugin entries
+  only when `path is None` (preserving file-based behaviour).
+- **`toolcase_core/mcp_specs.py`** — converts plugin entries to ToolCase
+  `ToolSpec`s with parameter validation; script ids `plugin:<plugin>:<tool>`.
+- **`toolcase_core/mcp_server.py`** — forwards `--allow-write` to plugin scripts
+  only when the server runs in write mode; `call_tool` now wraps
+  `build_command()` in `try/except` and returns a `toolcase.result/v1` error
+  envelope (`status="error"`, `exit_code=1`, stderr with exception type/message)
+  instead of leaking an uncaught exception as JSON-RPC `-32603`.
+- **New `tests/test_plugins.py`** (35 tests), **new `docs/PLUGINS.md`**,
+  **`CHANGELOG.md`** `## [Unreleased]` entries.
+
+No existing ToolCase tool, API, config key or data format was removed or
+changed in behaviour. Existing tests were not modified.
+
+## 3. Adapter (`D:\Projects\toolcase-codescope-adapter`)
+
+- Single declarative operation catalogue (`operations.py`, 15 operations) drives
+  CLI options, ToolCase tool metadata and parameter validation.
+- `detect.py` read-only dependency/capability detection with version and
+  API/plugin-API checks; `paths.py` target validation, allowed roots and
+  write-containment (symlink/junction escape refusal); `locking.py` per-user
+  cross-process advisory lock for write operations; `engine.py` operation
+  handlers, normalisation and envelope construction; `summarize.py` finding
+  normalisation (severity `info`/`low`/`medium`/`high`, filtering, deterministic
+  sorting, `limit` 1..200, `chars/4` token estimate); `cli.py`; `toolcase_entry.py`
+  plugin provider/runner.
+- Docs: `README.md`, `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md`,
+  `docs/RESULT_SCHEMA.md`, `docs/ARCHITECTURE.md`, `LICENSE` (MIT,
+  Copyright 2026 SmokerGreenOG — Sabine Codeworks), `benchmarks/`.
+- CI: `.github/workflows/ci.yml` (unit matrix Linux/Windows Python 3.11–3.13,
+  pinned CodeScope 2.3.0.post21 integration job, wheel/sdist build plus clean
+  venv smoke install). **Not yet executed on GitHub Actions.**
+
+## 4. Security findings
+
+### CONFIRMED
+
+1. **CodeScope security output leaked part of a scanned secret literal**
+   (observed with dummy values on `fixture2/cfg.py` and `fixture3`). CodeScope's
+   `message` / `context` fields contained text up to `[REDACTED:...]` including
+   part of the dummy secret; the adapter initially forwarded those fields.
+   **Containment implemented in the adapter:** security findings use
+   adapter-written generic messages; `context`, `message` and `redacted_hint`
+   are never forwarded; `raw` at `detail=full` is restricted to whitelists
+   (`_SECURITY_RAW_KEYS`, `_DELTA_RAW_KEYS`). Re-checks on analyze, security,
+   report and full-detail JSON found no fixture secret markers. The underlying
+   CodeScope redaction defect was **not** fixed (out of scope; CodeScope source
+   untouched). Direct CodeScope consumers remain exposed to it.
+2. **ToolCase `call_tool` raised out of `build_command()`** despite the
+   "never raises" docstring (reported by the ToolCase tests subagent, confirmed
+   in source). Fixed in core with an error-envelope return and covered by
+   `test_call_tool_returns_error_envelope_when_build_command_raises`.
+
+### RISK
+
+- Contains free-text suppression `reason`/`author` in `.codescope-suppressions.yaml`
+  and adapter JSON output; `--json` output should be treated as
+  project-confidential (documented in `SECURITY.md`).
+- Advisory file locking mitigates but does not eliminate concurrent external
+  edits; TOCTOU on the local filesystem between validation and CodeScope reads
+  is acknowledged in `SECURITY.md`.
+
+### IMPROVEMENT
+
+- Fix CodeScope's own redaction so direct CodeScope output stops leaking
+  partial secret values (separate repository change).
+- Run the prepared CI workflow once the adapter repository is pushed.
+
+### UNVERIFIED
+
+- The symlink-escape test (`tests/test_paths_locking.py::test_ensure_write_within_blocks_symlink_escape`)
+  was skipped locally because this Windows user lacks symlink permission; it
+  should run on Linux CI.
+- CI on GitHub Actions (`ubuntu-latest`, `windows-latest`), twine check and
+  POSIX path/CLI behaviour were not executed here.
+- No real third-party agent (Hermes, Codex, Claude Code, DeepSeek) was driven
+  through ToolCase MCP with the adapter plugin; the MCP roundtrip was validated
+  with ToolCase's own `ToolCaseMcpServer` and a fake dist-info earlier in the
+  session, plus CLI/subprocess contract tests.
+- Large repository performance and token counts beyond the synthetic benchmark
+  were not measured.
+
+## 5. Validation evidence (actually run)
+
+Environment: Windows 11, Git Bash; adapter venv Python 3.11.15; CodeScope
+checkout `D:\Projects\sabine-codescope` at `356adda` (`2.3.0.post21`); ToolCase
+checkout `C:\Users\witma\toolcase` at `27cfcb4` + local uncommitted changes
+before the local commit recorded below.
+
+| Check | Command (abridged) | Result |
+| --- | --- | --- |
+| Adapter unit tests, no CodeScope | `.venv/Scripts/python.exe -m pytest -q --basetemp=... tests --ignore=tests/test_integration_codescope.py` (with `PYTHONPATH=src`) | 67 passed, 1 skipped (symlink) |
+| Adapter full suite, CodeScope importable | CodeScope venv `python -m pytest -q tests` with `PYTHONPATH=src;D:/Projects/sabine-codescope` | 75 passed, 1 skipped (symlink) |
+| ToolCase plugin tests, Python 3.14 | `/c/Python314/python.exe -m pytest -q tests/test_plugins.py` | 35 passed |
+| ToolCase full suite, Python 3.11 adapter venv | `.venv/Scripts/python.exe -m pytest -q --basetemp=...` | 272 passed |
+| ToolCase full suite, Python 3.14 | `/c/Python314/python.exe -m pytest -q` | collection error: `No module named 'defusedxml'` in pre-existing `tests/test_apk_reverse_suite.py` (environment dependency missing, not introduced by this work) |
+| Wheel build + clean venv install | `uv build --out-dir .../adapter_dist2`; `uv venv`; `uv pip install ...whl`; `uv pip check`; CLI/manual checks | built `toolcase_codescope_adapter-0.1.0-py3-none-any.whl` and `.tar.gz`; clean venv installs, `pip check` OK; `ToolCase`-entry count 15, `PLUGIN_API_VERSION` 1; no runtime `Requires-Dist`; `status` exit 0 with `CODESCOPE_NOT_INSTALLED`/`TOOLCASE_NOT_INSTALLED` issues; installed `analyze` exits 2 with structured `CODESCOPE_NOT_INSTALLED` |
+| sdist install | `uv venv`; `uv pip install toolcase_codescope_adapter-0.1.0.tar.gz` | installed, CLI `--version` OK; sdist includes docs, benchmarks, tests, CHANGELOG, CONTRIBUTING, SECURITY via `MANIFEST.in` |
+| Workflow YAML parse | PyYAML `safe_load(.github/workflows/ci.yml)` | parsed |
+| Benchmark run | CodeScope venv `python benchmarks/bench.py --runs 3 --files 12 --workdir ...` | exit 0; report captured in `benchmarks/RESULTS.md` |
+
+CodeScope's own test suite was run earlier in the session (`pytest -q -x`,
+exit 0) before adapter changes; CodeScope was not modified.
+
+## 6. Benchmark (synthetic, deterministic)
+
+12 Python modules (15 files, 16,825 bytes); median of 3 runs; Python 3.11.15 /
+Windows; CodeScope 2.3.0.post21; tokens = `chars/4` estimate, not a tokenizer.
+
+| Path | Median ms | Est. tokens | Returned / total findings |
+| --- | ---: | ---: | ---: |
+| CodeScope `analyze` raw JSON | 40.7 | 15,432 | – / – |
+| Adapter `analyze` summary | 43.3 | 1,160 | 0 / 137 |
+| Adapter `analyze` findings limit 20 | 41.2 | 2,538 | 20 / 137 |
+| Adapter `health` | 1.5 | 282 | – / – |
+| Adapter `status` | 1.9 | 639 | – / – |
+
+Summary mode reduced payload size by 92.5% versus raw CodeScope JSON with
+about 2.6 ms median overhead.
+
+## 7. Release gate
+
+**NOT RELEASE-READY** at the time of writing: the repository is not pushed or
+published, GitHub Actions has never run, no external review or PyPI/twine check
+was performed, the symlink test is skipped on this machine, CodeScope's own
+redaction leak remains unfixed outside the adapter containment, and the package
+is explicitly alpha. Local functional, unit, integration, security-containment
+and packaging checks passed as listed above.
+
+## 8. Pending actions requiring explicit permission
+
+1. Create/push Git branches and commits to GitHub for
+   `SmokerGreenOG/ToolCase` (branch currently local `master`) and a new
+   `SmokerGreenOG/toolcase-codescope-adapter` repository.
+2. Run GitHub Actions after pushing and review results (including twine check
+   and Windows/Linux unit matrix).
+3. Publish to PyPI only after CI is green and explicit approval is given;
+   workflows intentionally contain no publish step.
