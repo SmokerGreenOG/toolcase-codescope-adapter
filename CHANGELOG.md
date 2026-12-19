@@ -20,9 +20,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   CodeScope 2.3.0.post21, and wheel/sdist build with clean-venv smoke install.
 - Reproducible benchmark `benchmarks/bench.py` with documentation and a
   captured run (`benchmarks/RESULTS.md`).
+- Documentation for ToolCase's per-write-operation permission
+  (`--allow-write-tool codescope_<write_operation>`), trusted plugin allowlist
+  (`TOOLCASE_TRUSTED_PLUGINS`) and central MCP output limits for plugin JSON
+  envelopes. Adapter code is unchanged for these ToolCase-side features; MIT
+  license metadata and the `LICENSE` file remain in both repositories and in
+  the built sdist/wheel.
 
 ### Changed
 
+- Packaging metadata uses the PEP 639 SPDX form (`license = "MIT"`,
+  `license-files = ["LICENSE"]`, `setuptools>=77`) and drops the deprecated
+  license classifier; `LICENSE` is included in both the wheel
+  (`dist-info/licenses/LICENSE`) and the sdist. All three projects remain MIT
+  licensed.
 - Documentation updated with actual local test results (unit: 67 passed,
   1 symlink-permission skip; full suite with CodeScope 2.3.0.post21: 75 passed,
   1 skipped) and the benchmark methodology. CI has not yet run on GitHub
@@ -110,8 +121,10 @@ First documented alpha release. Not published on PyPI.
   `uv pip install .`). Sabine CodeScope (>= 2.3.0) and ToolCase (>= 5.6.0,
   optional) must be installed separately by the user; the adapter installs
   nothing itself.
-- The test suite is under development separately and is not part of this
-  repository state; no test result is claimed in this changelog.
+- The test suite lives under `tests/` in this repository (unit tests runnable
+  without CodeScope plus optional CodeScope integration tests); see the
+  `[Unreleased]` section above and `CONTRIBUTING.md` for commands and recorded
+  local results. CI has not yet run because the repository has not been pushed.
 - `meta.tokens_estimate` is a heuristic (`chars/4`), not a tokenizer count.
 - CodeScope's security scan is a lightweight pattern scanner; the adapter adds
   no detection logic of its own.

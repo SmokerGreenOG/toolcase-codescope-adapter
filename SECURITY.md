@@ -97,7 +97,8 @@ Additional controls on the write path:
 - **Refusal by default.** A write operation without `--allow-write` fails with
   `WRITE_NOT_PERMITTED` before target resolution. The adapter's write flag is
   separate from ToolCase's: ToolCase only appends `--allow-write` to the plugin
-  runner when ToolCase itself runs in write mode.
+  runner when ToolCase itself runs in write mode or when that specific write
+  tool was enabled with `--allow-write-tool`.
 
 ### Error messages and data exposure
 

@@ -151,10 +151,12 @@ one `toolcase.result/v1` JSON line (see [docs/RESULT_SCHEMA.md](docs/RESULT_SCHE
 **Read-only vs write mode.** The 12 analysis operations are read-only. The 3
 write operations (`baseline_save`, `suppress_add`, `suppress_remove`) are only
 exposed by ToolCase when ToolCase itself runs with `--allow-write` (or its
-`TOOLCASE_MCP_ALLOW_WRITE` environment variable); in that mode ToolCase appends
-`--allow-write` to the plugin runner command. At the adapter level a write
-operation without `--allow-write` fails with `WRITE_NOT_PERMITTED` regardless of
-who calls it.
+`TOOLCASE_MCP_ALLOW_WRITE` environment variable), or individually through
+`--allow-write-tool codescope_baseline_save` (repeatable; also
+`TOOLCASE_MCP_ALLOW_WRITE_TOOLS`); in those modes ToolCase appends
+`--allow-write` to the plugin runner command only for an enabled write call. At
+the adapter level a write operation without `--allow-write` fails with
+`WRITE_NOT_PERMITTED` regardless of who calls it.
 
 ### Tools exposed to ToolCase (15)
 
