@@ -12,12 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Test suite under `tests/` (`tests/test_versions.py`, `tests/test_operations.py`,
   `tests/test_paths_locking.py`, `tests/test_summarize.py`,
   `tests/test_envelopes_detect.py`, `tests/test_cli.py`,
-  `tests/test_toolcase_contract.py`, `tests/test_integration_codescope.py`):
-  unit tests runnable without CodeScope, plus integration tests against a real
-  CodeScope installation that skip automatically when it is not importable.
+  `tests/test_toolcase_contract.py`, `tests/test_integration_codescope.py`,
+  `tests/test_integration_toolcase.py`): unit tests runnable without CodeScope,
+  integration tests against a real CodeScope installation, and real ToolCase
+  plugin/MCP integration tests that skip automatically when CodeScope or the
+  installed adapter distribution is unavailable.
 - GitHub Actions workflow `.github/workflows/ci.yml` for unit tests on Linux
   and Windows across Python 3.11-3.13, integration tests against pinned
-  CodeScope 2.3.0.post21, and wheel/sdist build with clean-venv smoke install.
+  CodeScope 2.3.0.post21 and ToolCase 5.7.0, and wheel/sdist build with
+  twine check and clean-venv smoke install. The workflow passed on 2026-12-19
+  (run `50498253970`).
 - Reproducible benchmark `benchmarks/bench.py` with documentation and a
   captured run (`benchmarks/RESULTS.md`).
 - Adapter CLI and engine per-write-operation permission:
@@ -41,9 +45,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`dist-info/licenses/LICENSE`) and the sdist. All three projects remain MIT
   licensed.
 - Documentation updated with actual local test results (unit: 69 passed,
-  1 symlink-permission skip; full suite with CodeScope 2.3.0.post21: 77 passed,
-  1 skipped) and the benchmark methodology. CI has not yet run on GitHub
-  Actions because the repository has not been pushed.
+  1 symlink-permission skip; full suite with CodeScope 2.3.0.post21 and
+  ToolCase 5.7.0: 80 passed, 1 skipped) and the benchmark methodology. The
+  GitHub Actions CI workflow passed (run `50498253970`).
 
 ## [0.1.0] - 2026-12-19
 
@@ -122,15 +126,17 @@ First documented alpha release. Not published on PyPI.
 
 - **Alpha status.** This is version `0.1.0`; the package is not
   production-ready, has not been independently audited and is not published on
-  PyPI or any other index.
-- Installation is from a checkout (`python -m pip install .` or
-  `uv pip install .`). Sabine CodeScope (>= 2.3.0) and ToolCase (>= 5.6.0,
-  optional) must be installed separately by the user; the adapter installs
-  nothing itself.
+  PyPI. It is published as a GitHub release (`v0.1.0`, wheel + sdist).
+- Installation is from a checkout (`python -m pip install .`), the tagged
+  GitHub release wheel, or `git+https://github.com/SmokerGreenOG/toolcase-codescope-adapter.git@v0.1.0`
+  (`uv pip install` works the same way). Sabine CodeScope (>= 2.3.0) and
+  ToolCase (>= 5.6.0, optional) must be installed separately by the user; the
+  adapter installs nothing itself.
 - The test suite lives under `tests/` in this repository (unit tests runnable
-  without CodeScope plus optional CodeScope integration tests); see the
-  `[Unreleased]` section above and `CONTRIBUTING.md` for commands and recorded
-  local results. CI has not yet run because the repository has not been pushed.
+  without CodeScope, optional CodeScope integration tests and real ToolCase
+  plugin/MCP integration tests); see the `[Unreleased]` section above and
+  `CONTRIBUTING.md` for commands and recorded local results. CI passed on
+  GitHub Actions (run `50498253970`).
 - `meta.tokens_estimate` is a heuristic (`chars/4`), not a tokenizer count.
 - CodeScope's security scan is a lightweight pattern scanner; the adapter adds
   no detection logic of its own.

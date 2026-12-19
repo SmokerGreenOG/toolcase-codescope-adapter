@@ -80,9 +80,10 @@ to `tests/test_plugins.py` and `tests/test_mcp.py`.
 - Packaging: PEP 639 MIT metadata (`license = "MIT"`,
   `license-files = ["LICENSE"]`, `setuptools>=77`); `LICENSE` is included in
   the wheel and sdist. CI: `.github/workflows/ci.yml` (unit matrix
-  Linux/Windows Python 3.11–3.13, pinned CodeScope 2.3.0.post21 integration
-  job, wheel/sdist build plus clean venv smoke install). **Not yet executed on
-  GitHub Actions.** Follow-up documentation and runtime changes add ToolCase's
+  Linux/Windows Python 3.11–3.13, pinned CodeScope 2.3.0.post21 and ToolCase
+  5.7.0 integration job, wheel/sdist build plus clean venv smoke install).
+  **Executed successfully on GitHub Actions** (adapter run `50498253970`,
+  2026-12-19). Follow-up documentation and runtime changes add ToolCase's
   trusted-plugin allowlist, per-write-operation permission and central plugin
   output limits, plus adapter CLI/engine `--allow-write-operation` /
   `allowed_write_operations` for standalone use.
@@ -121,18 +122,21 @@ to `tests/test_plugins.py` and `tests/test_mcp.py`.
 - Fix CodeScope's own redaction so direct CodeScope output stops leaking
   partial secret values (separate repository change).
 - Run the prepared CI workflow once the adapter repository is pushed.
+  **Completed 2026-12-19:** adapter CI run `50498253970` passed all jobs.
 
 ### UNVERIFIED
 
 - The symlink-escape test (`tests/test_paths_locking.py::test_ensure_write_within_blocks_symlink_escape`)
   was skipped locally because this Windows user lacks symlink permission; it
-  should run on Linux CI.
+  should run on Linux CI. Linux CI jobs passed, so the POSIX path is exercised
+  there; the exact per-test count was not read back from the CI log.
 - CI on GitHub Actions (`ubuntu-latest`, `windows-latest`), twine check and
-  POSIX path/CLI behaviour were not executed here.
+  POSIX path/CLI behaviour were not executed locally; they ran successfully in
+  adapter CI run `50498253970`. The local 80-test count is Windows-only.
 - No real third-party agent (Hermes, Codex, Claude Code, DeepSeek) was driven
-  through ToolCase MCP with the adapter plugin; the MCP roundtrip was validated
-  with ToolCase's own `ToolCaseMcpServer` and a fake dist-info earlier in the
-  session, plus CLI/subprocess contract tests.
+  through ToolCase MCP with the adapter plugin; the roundtrip was validated
+  against the real installed ToolCase server in
+  `tests/test_integration_toolcase.py` and earlier with a fake dist-info.
 - Large repository performance and token counts beyond the synthetic benchmark
   were not measured.
 
@@ -146,9 +150,11 @@ plus follow-up documentation/metadata changes.
 
 | Check | Command (abridged) | Result |
 | --- | --- | --- |
-| Adapter unit tests, no CodeScope | `.venv/Scripts/python.exe -m pytest -q --basetemp=... tests --ignore=tests/test_integration_codescope.py` (with `PYTHONPATH=src`) | 69 passed, 1 skipped (symlink) |
+| Adapter unit tests, no CodeScope | `.venv/Scripts/python.exe -m pytest -q --basetemp=... tests --ignore=tests/test_integration_codescope.py --ignore=tests/test_integration_toolcase.py` (with `PYTHONPATH=src`) | 69 passed, 1 skipped (symlink) |
 | Adapter full suite, CodeScope importable | CodeScope venv `python -m pytest -q tests` with `PYTHONPATH=src;D:/Projects/sabine-codescope` | 77 passed, 1 skipped (symlink) |
+| Adapter full suite, CodeScope + installed ToolCase | clean Python 3.11 venv with editable CodeScope, ToolCase 5.7.0 and adapter; `python -m pytest -q tests` | 80 passed, 1 skipped (symlink); includes 3 real ToolCase plugin/MCP integration tests |
 | Adapter unit/full suite after per-write-operation follow-up | both commands above | unit 69 passed, 1 skipped; full 77 passed, 1 skipped; new tests cover permitted write, denied different write, rejected read-only/unknown names |
+| Adapter CI on GitHub Actions | adapter run `50498253970` (`master`) | all 8 jobs passed: unit matrix Linux/Windows Python 3.11-3.13, integration with CodeScope 2.3.0.post21 + ToolCase 5.7.0, build/twine/clean-wheel smoke |
 | ToolCase plugin tests, Python 3.11 | `pytest -q tests/test_plugins.py` | 43 passed |
 | ToolCase full suite, Python 3.11 adapter venv | `.venv/Scripts/python.exe -m pytest -q --basetemp=...` | 281 passed |
 | ToolCase full suite, Python 3.14 | `/c/Python314/python.exe -m pytest -q` | collection error: `No module named 'defusedxml'` in pre-existing `tests/test_apk_reverse_suite.py` (environment dependency missing, not introduced by this work) |
@@ -180,23 +186,25 @@ about 2.6 ms median overhead.
 
 ## 7. Release gate
 
-**NOT RELEASE-READY** at the time of writing: the repository is not pushed or
-published, GitHub Actions has never run, no external review or PyPI/twine check
-was performed, the symlink test is skipped on this machine, CodeScope's own
-redaction leak remains unfixed outside the adapter containment, and the package
-is explicitly alpha. The four follow-up productisation points (trusted-plugin
-allowlist, central plugin JSON limits, per-write-operation permission, adapter
-changelog correction) and the explicit PEP 639 MIT license metadata were
-implemented and validated locally, but do not remove those release blockers.
-Local functional, unit, integration, security-containment and packaging checks
-passed as listed above.
+**NOT RELEASE-READY** as a production/stable release at the time of writing:
+the package is explicitly alpha, has had no external audit or PyPI publish, no
+real third-party AI agent has driven it through ToolCase MCP, and CodeScope's
+own redaction leak remains unfixed outside the adapter containment. Since the
+initial report, the repositories were pushed, adapter CI run `50498253970`
+passed all jobs (including real CodeScope and ToolCase integration tests), the
+ToolCase CI run on the release commit passed, and the adapter was published as
+an alpha GitHub release `v0.1.0` (wheel + sdist). Those steps remove the
+"never pushed / CI never ran" blockers but do not make it production-ready.
+The four follow-up productisation points (trusted-plugin allowlist, central
+plugin JSON limits, per-write-operation permission, adapter changelog
+correction) and explicit PEP 639 MIT license metadata remain implemented and
+validated locally and in CI.
 
-## 8. Pending actions requiring explicit permission
+## 8. Pending actions
 
-1. Push the local commits/branches to GitHub for `SmokerGreenOG/ToolCase`
-   (branch currently local `master`) and a new
-   `SmokerGreenOG/toolcase-codescope-adapter` repository.
-2. Run GitHub Actions after pushing and review results (including twine check
-   and Windows/Linux unit matrix).
-3. Publish to PyPI only after CI is green and explicit approval is given;
-   workflows intentionally contain no publish step.
+Completed on 2026-12-19: pushed `SmokerGreenOG/ToolCase` and created/pushed
+`SmokerGreenOG/toolcase-codescope-adapter`; GitHub Actions passed for both
+projects; alpha GitHub releases were published. Still pending: PyPI publication
+(requires explicit approval and trusted-publishing setup; workflows contain no
+publish step), external security review, fixing CodeScope's own redaction leak
+outside the adapter containment, and testing with a real third-party MCP agent.

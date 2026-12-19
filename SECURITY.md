@@ -12,8 +12,9 @@ whether it fits your environment.
 | 0.1.0 (alpha) | current development line; fixes land on the default branch |
 | anything else | not supported (nothing else has been released) |
 
-The package is not published on PyPI. Install it only from a checkout you
-trust (your own clone, or this repository's GitHub URL).
+The package is not published on PyPI. Install it only from a source you trust
+(a checkout you cloned, the repository's tagged GitHub release, or this
+repository's GitHub URL).
 
 ## Threat model and boundaries
 
