@@ -3,6 +3,20 @@
 > **Status: 0.1.0 alpha.** Not published on PyPI, not production-ready, not fully
 > validated. Interfaces may change before 1.0.
 
+Call Sabine CodeScope from a ToolCase host through an optional Python plugin.
+
+**First run** · Python 3.11+, optional ToolCase 5.6+. From the source checkout in an activated environment run `python -m pip install .`. Then use the commands below in the [sample shop](https://github.com/SmokerGreenOG/SmokerGreenOG/blob/main/docs/WALKTHROUGH.md) or a fresh copy of a project you trust. PowerShell and POSIX shells use the same commands.
+
+```sh
+python -m toolcase_codescope_adapter --json status
+```
+
+Look for `"status": "ok"` and check `compatible` separately. The status command runs even without CodeScope. For analysis install CodeScope 2.3+ in the same environment. The linked demo uses ToolCase 5.7.0 and CodeScope 2.5.0.
+
+Keep local reports and caches private. To report a problem, include your OS, tool version and a sanitized reproducer. Run the linked example after changing the integration. See [LICENSE](LICENSE) for terms.
+
+[Choose a tool](https://github.com/SmokerGreenOG/SmokerGreenOG/blob/main/docs/ECOSYSTEM.md) · [Run the four-file example](https://github.com/SmokerGreenOG/SmokerGreenOG/blob/main/docs/WALKTHROUGH.md)
+
 An optional, local, model-agnostic adapter that lets **ToolCase** (an AI-agent
 toolkit) and its agents use **Sabine CodeScope** (a codebase analysis engine).
 CodeScope already knows how to analyse a project; ToolCase already knows how to
